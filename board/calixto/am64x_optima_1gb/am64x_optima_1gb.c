@@ -94,6 +94,21 @@ void spl_perform_board_fixups(struct spl_image_info *spl_image)
 }
 #endif
 
+#if CONFIG_IS_ENABLED(ENV_IS_IN_FAT)
+/*
+ * Keep the saved environment (uboot.env on FAT partition 1) on the MMC
+ * device U-Boot was booted from: SD card -> mmc 1, otherwise the eMMC
+ * (mmc 0), which is always fitted on the SoM.
+ */
+int mmc_get_env_dev(void)
+{
+        if (get_boot_device() == BOOT_DEVICE_MMC2)
+                return 1;
+
+        return 0;
+}
+#endif
+
 #ifdef CONFIG_BOARD_LATE_INIT
 /*
  * Load the kernel and rootfs from the same MMC device U-Boot was booted
