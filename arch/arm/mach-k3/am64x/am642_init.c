@@ -16,6 +16,7 @@
 #include <dm/uclass-internal.h>
 #include <dm/pinctrl.h>
 #include <mmc.h>
+#include <linux/delay.h>
 #include <dm/root.h>
 #include <command.h>
 
@@ -174,6 +175,53 @@ int fdtdec_board_setup(const void *fdt_blob)
 }
 #endif
 
+#if defined(CONFIG_CPU_V7R) && CONFIG_IS_ENABLED(DM_MMC)
+/*
+ * the eMMC is not reset by a warm reset (RST_n is driven
+ * by PORz_OUT and the eMMC supply stays on). After the ROM has done the
+ * eMMC boot operation, the eMMC is no longer in pre-boot state, so the
+ * ROM boot after the i2331 warm reset fails and falls back to the backup
+ * boot mode. Send CMD0 with GO_PRE_IDLE_STATE (0xF0F0F0F0) so the eMMC is
+ * back in pre-boot state before the warm reset.
+ */
+#define MMC_GO_PRE_IDLE_ARG	0xF0F0F0F0
+
+static void k3_emmc_go_pre_idle(void)
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = MMC_CMD_GO_IDLE_STATE,
+		.cmdarg = MMC_GO_PRE_IDLE_ARG,
+		.resp_type = MMC_RSP_NONE,
+	};
+	struct mmc *mmc;
+	int ret;
+
+	if (spl_boot_device() != BOOT_DEVICE_MMC1)
+		return;
+
+	if (mmc_initialize(NULL))
+		return;
+
+	mmc = find_mmc_device(0);
+	if (!mmc) {
+		printf("eMMC: device 0 not found, pre-idle skipped\n");
+		return;
+	}
+
+	/* Power up the controller and bring the eMMC to a known state */
+	ret = mmc_init(mmc);
+	if (ret)
+		printf("eMMC: init failed (%d), sending pre-idle anyway\n", ret);
+
+	ret = mmc_send_cmd(mmc, &cmd, NULL);
+	printf("eMMC: GO_PRE_IDLE before warm reset: %s\n",
+	       ret ? "failed" : "OK");
+	udelay(1000);
+}
+#else
+static inline void k3_emmc_go_pre_idle(void) {}
+#endif
+
 #if defined(CONFIG_ESM_K3)
 static void enable_mcu_esm_reset(void)
 {
@@ -257,6 +305,7 @@ void board_init_f(ulong dummy)
 		printf("Please resend tiboot3.bin in case of UART/DFU boot\n");
 		/* clear MCU_RST_SRC register before reset */
 		writel(0xFFFFFFFF, CTRLMMR_MCU_RST_SRC);
+		k3_emmc_go_pre_idle();
 		do_reset(NULL, 0, 0, NULL);
 	}
 #endif
