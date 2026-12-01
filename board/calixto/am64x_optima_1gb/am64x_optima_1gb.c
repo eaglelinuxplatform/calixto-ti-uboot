@@ -7,13 +7,16 @@
  * Copyright (C) 2020-2022 Texas Instruments Incorporated - https://www.ti.com/
  */
 
+#include <dm.h>
 #include <efi_loader.h>
 #include <env.h>
 #include <memalign.h>
 #include <mmc.h>
 #include <asm/io.h>
 #include <k3-ddrss.h>
+#include <linux/delay.h>
 #include <spl.h>
+#include <sysreset.h>
 #include <fdt_support.h>
 #include <asm/arch/hardware.h>
 #include <asm/arch/k3-ddr.h>
@@ -107,6 +110,59 @@ int mmc_get_env_dev(void)
 
         return 0;
 }
+#endif
+
+#if !defined(CONFIG_XPL_BUILD) && CONFIG_IS_ENABLED(SYSRESET)
+/*
+ * A warm reset does not reset the eMMC on this board, so the ROM cannot do
+ * the eMMC boot operation unless the eMMC is in pre-boot state. Send
+ * CMD0 GO_PRE_IDLE_STATE before every reset when booted from eMMC.
+ * Returns -EPROTONOSUPPORT so the walk continues to sysreset-ti-sci,
+ * which does the actual reset.
+ */
+#define MMC_GO_PRE_IDLE_ARG     0xF0F0F0F0
+
+static int optima_emmc_preidle_request(struct udevice *dev,
+                                       enum sysreset_t type)
+{
+        struct mmc_cmd cmd = {
+                .cmdidx = MMC_CMD_GO_IDLE_STATE,
+                .cmdarg = MMC_GO_PRE_IDLE_ARG,
+                .resp_type = MMC_RSP_NONE,
+        };
+        struct mmc *mmc;
+        int ret;
+
+        if (type != SYSRESET_WARM && type != SYSRESET_COLD)
+                return -EPROTONOSUPPORT;
+
+        if (get_boot_device() != BOOT_DEVICE_MMC1)
+                return -EPROTONOSUPPORT;
+
+        mmc = find_mmc_device(0);
+        if (mmc && !mmc_init(mmc)) {
+                ret = mmc_send_cmd(mmc, &cmd, NULL);
+                printf("eMMC: GO_PRE_IDLE before reset: %s\n",
+                       ret ? "failed" : "OK");
+                udelay(1000);
+        }
+
+        return -EPROTONOSUPPORT;
+}
+
+static struct sysreset_ops optima_emmc_preidle_ops = {
+        .request = optima_emmc_preidle_request,
+};
+
+U_BOOT_DRIVER(optima_emmc_preidle) = {
+        .name   = "optima_emmc_preidle",
+        .id     = UCLASS_SYSRESET,
+        .ops    = &optima_emmc_preidle_ops,
+};
+
+U_BOOT_DRVINFO(optima_emmc_preidle) = {
+        .name   = "optima_emmc_preidle",
+};
 #endif
 
 #ifdef CONFIG_BOARD_LATE_INIT
