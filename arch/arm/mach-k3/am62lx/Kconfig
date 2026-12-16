@@ -16,9 +16,41 @@ config TARGET_AM62L3_EVM
 	select OF_UPSTREAM
 	select OF_SYSTEM_SETUP
 
+config TARGET_AM62L3_STAMP_256MB
+	bool "Calixto Systems AM62L3 Stamp SOM 256 MB"
+	select ARM64
+	select BINMAN
+	select OF_UPSTREAM
+	select OF_SYSTEM_SETUP
+
+config TARGET_AM62L3_STAMP_512MB
+	bool "Calixto Systems AM62L3 Stamp SOM 512 MB"
+	select ARM64
+	select BINMAN
+	select OF_UPSTREAM
+	select OF_SYSTEM_SETUP
+
+config TARGET_AM62L3_STAMP_1GB
+	bool "Calixto Systems AM62L3 Stamp SOM 1 GB"
+	select ARM64
+	select BINMAN
+	select OF_UPSTREAM
+	select OF_SYSTEM_SETUP
+
+config TARGET_AM62L3_STAMP_2GB
+	bool "Calixto Systems AM62L3 Stamp SOM 2 GB"
+	select ARM64
+	select BINMAN
+	select OF_UPSTREAM
+	select OF_SYSTEM_SETUP
+
 endchoice
 
 source "board/beagle/beaglebadge/Kconfig"
 source "board/ti/am62lx/Kconfig"
+source "board/calixto/am62l_stamp_256mb/Kconfig"
+source "board/calixto/am62l_stamp_512mb/Kconfig"
+source "board/calixto/am62l_stamp_1gb/Kconfig"
+source "board/calixto/am62l_stamp_2gb/Kconfig"
 
 endif

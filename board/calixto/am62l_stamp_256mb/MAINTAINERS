@@ -1,0 +1,6 @@
+AM62L STAMP 256MB BOARD
+M:	Calixto Systems
+S:	Maintained
+F:	board/calixto/am62l_stamp_256mb/
+F:	include/configs/am62l_stamp_256mb.h
+F:	configs/am62l_stamp_256mb_defconfig
